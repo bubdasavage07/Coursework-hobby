@@ -28,24 +28,33 @@ dealerImg = []
 
 game_over = False
 dealer_card_hidden = True
+dealer_drawing = False
 
 
 def createDeckofCards():
     global deck
     deck = list(range(1, 53))
+    random.shuffle(deck)
 
 
 def draw_card(hand, image_list):
+    # The next round is responsible for shuffling a depleted deck.
+    if not deck:
+        return False
+
     selected_index = random.randrange(len(deck))
     card_number = deck.pop(selected_index)
 
     hand.append(card_number)
     image_list.append(NewCard(card_number))
+    return True
 
 
 def Deal(dealCount, hand, image_list):
     for _ in range(dealCount):
-        draw_card(hand, image_list)
+        if not draw_card(hand, image_list):
+            return False
+    return True
 
 
 def NewCard(card_number):
@@ -65,11 +74,29 @@ def hand_value(hand):
     return total
 
 
+def is_blackjack(hand):
+    return len(hand) == 2 and hand_value(hand) == 21
+
+
+def shown_card_value(card):
+    """Return the Blackjack value for the dealer's face-up card."""
+    if card in ACE_CARDS:
+        return "Ace (1 or 11)"
+    return str(CARD_VALUES[card - 1])
+
+
+def set_play_buttons(state):
+    hit_button.config(state=state)
+    stand_button.config(state=state)
+
+
 def update_scores():
     player_score.set(f"Player: {hand_value(playerHand)}")
 
     if dealer_card_hidden:
-        dealer_score.set(f"Dealer: {CARD_VALUES[dealerHand[0] - 1]}")
+        # The up-card value is known, but the running total is hidden until
+        # the player stands and the hole card is revealed.
+        dealer_score.set(f"Dealer shows: {shown_card_value(dealerHand[0])}")
     else:
         dealer_score.set(f"Dealer: {hand_value(dealerHand)}")
 
@@ -108,10 +135,11 @@ def display_cards():
 
 
 def finish_game():
-    global game_over
+    global game_over, dealer_drawing, dealer_card_hidden
 
     player_total = hand_value(playerHand)
     dealer_total = hand_value(dealerHand)
+    dealer_card_hidden = False
 
     if player_total > 21:
         result.set("Bust! Dealer wins.")
@@ -125,17 +153,39 @@ def finish_game():
         result.set("Push — tie game.")
 
     game_over = True
-    hit_button.config(state=DISABLED)
-    stand_button.config(state=DISABLED)
+    dealer_drawing = False
+    set_play_buttons(DISABLED)
+
+
+def finish_naturals():
+    """Resolve the two-card blackjack hands dealt at the start of a round."""
+    global game_over, dealer_drawing
+
+    player_blackjack = len(playerHand) == 2 and hand_value(playerHand) == 21
+    dealer_blackjack = len(dealerHand) == 2 and hand_value(dealerHand) == 21
+
+    if player_blackjack and dealer_blackjack:
+        result.set("Push — both have blackjack.")
+    elif player_blackjack:
+        result.set("Blackjack! You win!")
+    else:
+        result.set("Dealer blackjack — dealer wins.")
+
+    game_over = True
+    dealer_drawing = False
+    set_play_buttons(DISABLED)
 
 
 def PlayerDeal():
-    global game_over
+    global game_over, dealer_card_hidden
 
     if game_over:
         return
 
-    draw_card(playerHand, playerImg)
+    if not draw_card(playerHand, playerImg):
+        result.set("Deck is empty — start a new game to shuffle.")
+        set_play_buttons(DISABLED)
+        return
     display_cards()
 
     if hand_value(playerHand) > 21:
@@ -144,27 +194,46 @@ def PlayerDeal():
         finish_game()
 
 
+def dealer_draw_next():
+    """Draw one dealer card at a time so each draw is visible."""
+    if not dealer_drawing:
+        return
+
+    if hand_value(dealerHand) < 17:
+        if not draw_card(dealerHand, dealerImg):
+            finish_game()
+            result.set("Deck is empty — start a new game to shuffle.")
+            return
+        display_cards()
+        window.after(500, dealer_draw_next)
+    else:
+        finish_game()
+
+
 def Stand():
-    global dealer_card_hidden
+    global dealer_card_hidden, dealer_drawing
 
     if game_over:
         return
 
     dealer_card_hidden = False
-
-    # Dealer must draw until reaching 17 or more.
-    while hand_value(dealerHand) < 17:
-        draw_card(dealerHand, dealerImg)
-
     display_cards()
-    finish_game()
+    set_play_buttons(DISABLED)
+
+    # Dealer draws one card every half second until reaching 17 or more.
+    dealer_drawing = True
+    window.after(500, dealer_draw_next)
 
 
 def NewGame():
     global playerHand, dealerHand, playerImg, dealerImg
-    global game_over, dealer_card_hidden
+    global game_over, dealer_card_hidden, dealer_drawing
 
-    createDeckofCards()
+    # Keep using the same deck from earlier rounds.  A fresh shuffle happens
+    # only after it is empty (or too low to deal the next four-card opening).
+    shuffled = len(deck) < 4
+    if shuffled:
+        createDeckofCards()
 
     playerHand = []
     dealerHand = []
@@ -173,21 +242,22 @@ def NewGame():
 
     game_over = False
     dealer_card_hidden = True
+    dealer_drawing = False
 
     Deal(2, dealerHand, dealerImg)
     Deal(2, playerHand, playerImg)
 
-    result.set("")
-    hit_button.config(state=NORMAL)
-    stand_button.config(state=NORMAL)
+    result.set("Deck shuffled." if shuffled else "")
+    set_play_buttons(NORMAL)
 
     display_cards()
 
-    # A player blackjack should end the round immediately.
-    if hand_value(playerHand) == 21:
+    # A player blackjack ends the round immediately. The dealer's hole-card
+    # total stays hidden until the player stands.
+    if is_blackjack(playerHand):
         dealer_card_hidden = False
         display_cards()
-        finish_game()
+        finish_naturals()
 
 
 window = Tk()
@@ -225,7 +295,7 @@ player_frame = Frame(window, bg="green")
 player_frame.place(relx=0.12, rely=0.59, anchor=NW)
 
 Label(window, textvariable=deck_count, bg="green").place(
-    relx=0.75, rely=0.84, anchor=SW
+    relx=0.82, rely=0.84, anchor=SW
 )
 
 Label(window, textvariable=result, bg="green", font=("Arial", 16, "bold")).place(
