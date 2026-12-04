@@ -1,4 +1,5 @@
 #Blackjack for education, version: 20261203
+import os
 import random
 from tkinter import *
 from tkinter import ttk
@@ -52,7 +53,8 @@ def randomize():
 
 def NewCard(card_id):
     """Load and return a Tkinter PhotoImage for the given card ID."""
-    return ImageTk.PhotoImage(Image.open(f"./CardDeckSmall/{card_id}.png"))
+    card_path = os.path.join(os.path.dirname(__file__), "CardDeckSmall", f"{card_id}.png")
+    return ImageTk.PhotoImage(Image.open(card_path))
 
 
 def Deal(deal_count, deck, hand, img_hand, hand_values, card_values):
@@ -190,6 +192,10 @@ window = Tk() #constructor
 width = 850
 height = 600
 
+def Hint():
+    return print ("hit")
+
+
 # Screen size
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
@@ -241,6 +247,12 @@ Button(
     text="STAND",
     background="lightblue",
     command=Stand).place(relheight=0.1, relwidth=0.1, relx=0.75, rely=0.9, anchor=S)
+
+Button(
+    window,
+    text="HINT",
+    background="lightblue",
+    command=Hint).place(relheight=0.1, relwidth=0.1, relx=0.85, rely=0.9, anchor=S)
 
 window.mainloop()
 
