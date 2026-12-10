@@ -1,4 +1,4 @@
-#Blackjack for education, version: 20261203
+# Blackjack for education, version: 20261210
 import os
 import random
 from tkinter import *
@@ -8,60 +8,70 @@ from PIL import ImageTk, Image
 
 Xpos = 100
 XposD = 100
-deck = [] #deck of cards, each card has an assigned integer number
-playerHand = [] # Number of cards in the players hand
-dealerHand = [] # Number of cards in the dealers hand
-playerImg = [] # Image of the cards in the players hand
-dealerImg = [] # Image of the cards in the dealers hand
+deck = []          # deck of cards, each card has an assigned integer number
+playerHand = []    # cards in the player's hand
+dealerHand = []    # cards in the dealer's hand
+playerImg = []     # PhotoImage objects for the player's hand
+dealerImg = []     # PhotoImage objects for the dealer's hand
 cardcounter = 2
 cardcounterD = 2
-cv = 0
-dealerCardValues = [] # holds the numerical value of the dealers cards, in order 
-playerCardValues = [] # holds the numerical value of the player cards, in order 
+round_over = False
+dealer_hole_label = None
+dealer_back_img = None
 
-cardValue = [10, 10, 10, 10, 2, 2, 2, 2, 3, 3, 3, 3,
-             4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7, 7,
-             7, 7, 8, 8, 8, 8, 9, 9, 9, 9, 11, 11, 11, 11,
-             10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]
+dealerCardValues = []  # numerical value of dealer's cards, in order
+playerCardValues = []  # numerical value of player's cards, in order
 
-#popping the int values from the deck array should
-  # handle the need to check for repeating card values
-#def checkRepeat():
-    #code
+# Verify indices 36-39 (Aces = 11) and 40-51 (10s) match your ./CardDeckSmall/1.png..52.png order.
+cardValue = [
+    10, 10, 10, 10, 2, 2, 2, 2, 3, 3, 3, 3,
+    4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7, 7,
+    7, 7, 8, 8, 8, 8, 9, 9, 9, 9, 11, 11, 11, 11,
+    10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10
+]
 
-#place the 'popped' cards after each round in this function
-#def discardPile():
-    #code
 
 def countDeck():
     return f"Number of cards left: {len(deck)}"
 
-#Create a 52 card deck of integers
-def createDeckofCards(): 
+
+def createDeckofCards():
+    deck.clear()
     for i in range(1, 53):
         deck.append(i)
-    #print(deck)
 
-'''
-def randomize():
-    rand = random.randint(0, 52)
-    ifzero = random.randint(0, 52)
-    if rand == 0:
-        rand = (rand + ifzero + 1)/2
-    return int(rand)
-'''
 
 def NewCard(card_id):
     """Load and return a Tkinter PhotoImage for the given card ID."""
-    card_path = os.path.join(os.path.dirname(__file__), "CardDeckSmall", f"{card_id}.png")
-    return ImageTk.PhotoImage(Image.open(card_path))
+    return ImageTk.PhotoImage(Image.open(f"./CardDeckSmall/{card_id}.png"))
+
+
+def get_card_back():
+    """Load a card-back image if present, or create a simple placeholder back."""
+    global dealer_back_img
+    if dealer_back_img is not None:
+        return dealer_back_img
+
+    back_path = "./CardDeckSmall/back.png"
+    if os.path.exists(back_path):
+        dealer_back_img = ImageTk.PhotoImage(Image.open(back_path))
+    else:
+        placeholder = Image.new("RGB", (70, 100), color="#1e3a8a")
+        dealer_back_img = ImageTk.PhotoImage(placeholder)
+    return dealer_back_img
+
+
+def clear_card_labels():
+    for widget in window.winfo_children():
+        if isinstance(widget, Label) and widget.cget("image"):
+            widget.destroy()
 
 
 def Deal(deal_count, deck, hand, img_hand, hand_values, card_values):
     """Deal `deal_count` cards from `deck` into `hand`, `img_hand`, and `hand_values`."""
     for _ in range(deal_count):
         if not deck:
-            break  # Prevent crash if the deck runs out
+            break
 
         idx = random.randrange(len(deck))
         card = deck.pop(idx)
@@ -70,86 +80,142 @@ def Deal(deal_count, deck, hand, img_hand, hand_values, card_values):
         img_hand.append(NewCard(card))
         hand_values.append(card_values[card - 1])
 
+
 def NewDeal():
-    global Xpos, XposD
-    global playerImg, dealerImg
-    global dealerCardValues, playerCardValues
-            
-    dealer1 = Label(window, image=dealerImg[0]).place(anchor='n',x=100, y=150)
-    dealer2 = Label(window, image=dealerImg[1]).place(anchor='n',x=175, y=150)
+    global Xpos, XposD, round_over, dealer_hole_label
+
+    Xpos = 100
+    XposD = 100
+    round_over = False
+
+    Label(window, image=dealerImg[0]).place(anchor="n", x=XposD, y=150)
     XposD = 175
-    print("Dealer card values: ", dealerCardValues)
-    
-    player1 = Label(window, image=playerImg[0]).place(anchor='n', x=Xpos, y=340)
-    Xpos = Xpos + 75
-    player2 = Label(window, image=playerImg[1]).place(anchor='n', x=Xpos, y=340)
-    print("Player card values: ", playerCardValues)
-    
+    dealer_hole_label = Label(window, image=get_card_back())
+    dealer_hole_label.place(anchor="n", x=XposD, y=150)
+    print("Dealer card values (upcard visible):", dealerCardValues[0], "| hole hidden")
+
+    Label(window, image=playerImg[0]).place(anchor="n", x=Xpos, y=340)
+    Xpos += 75
+    Label(window, image=playerImg[1]).place(anchor="n", x=Xpos, y=340)
+    print("Player card values:", playerCardValues)
+
     playerTotal = hand_total(playerCardValues)
     dealerTotal = hand_total(dealerCardValues)
-    
-    if dealerTotal == 21:
-        messagebox.showinfo(
-            "BLACKJACK!",
-            "Dealer has Blackjack!"
-        )
-    
-    if playerTotal == 21:
-        messagebox.showinfo(
-            "BLACKJACK!",
-            "Player has Blackjack!"
-        )
+
+    # Resolve natural Blackjack on initial deal before normal play continues
+    if playerTotal == 21 and dealerTotal == 21:
+        reveal_dealer_hole_card()
+        round_over = True
+        messagebox.showinfo("BLACKJACK!", "Both Player and Dealer have Blackjack! Push (tie).")
+    elif playerTotal == 21:
+        reveal_dealer_hole_card()
+        round_over = True
+        messagebox.showinfo("BLACKJACK!", "Player has Blackjack! Player wins!")
+    elif dealerTotal == 21:
+        reveal_dealer_hole_card()
+        round_over = True
+        messagebox.showinfo("BLACKJACK!", "Dealer has Blackjack! Dealer wins!")
+
+
+def reveal_dealer_hole_card():
+    if dealer_hole_label is not None and len(dealerImg) > 1:
+        dealer_hole_label.config(image=dealerImg[1])
+
+def adjust_aces_in_hand(values):
+    """Downgrade active 11s to 1s in-place if the hand exceeds 21."""
+    while sum(values) > 21 and 11 in values:
+        ace_idx = values.index(11)  # first Ace currently valued at 11
+        values[ace_idx] = 1
 
 def PlayerDeal():
-    global Xpos, playerHand, playerImg, cardcounter
-    Xpos = Xpos + 75
+    global Xpos, playerHand, playerImg, cardcounter, round_over
+
+    if round_over:
+        messagebox.showinfo("Round Over", "This round has ended. Click RESET for a new hand.")
+        return
+
+    Xpos += 75
     Deal(1, deck, playerHand, playerImg, playerCardValues, cardValue)
-    Label(window, image=playerImg[cardcounter]).place(anchor='n', x=Xpos, y=340)
+    adjust_aces_in_hand(playerCardValues)
+    Label(window, image=playerImg[cardcounter]).place(anchor="n", x=Xpos, y=340)
     deck_label.config(text=countDeck())
     cardcounter += 1
-    print("Player selected to add cards: ", playerCardValues)
+
+    print("Player selected to add cards:", playerCardValues)
     plyrTotal = hand_total(playerCardValues)
-    print("Player total: " + str(plyrTotal))
+    print("Player total:", plyrTotal)
+
     if plyrTotal > 21:
-        messagebox.showwarning("BUSTED!!", "Your total is " + str(plyrTotal), parent=window, detail="Extra text")
-        #messagebox.showinfo(title="Window Title", message="Your message here", **options)
-        
+        round_over = True
+        reveal_dealer_hole_card()
+        messagebox.showwarning(
+            "BUSTED!!",
+            f"Your total is {plyrTotal}. Dealer wins!",
+            parent=window
+        )
+
+
 def DealerDeal():
     global XposD, dealerHand, dealerImg, cardcounterD
+
+    if not deck:
+        return
+
     XposD += 75
     Deal(1, deck, dealerHand, dealerImg, dealerCardValues, cardValue)
-    Label(window, image=dealerImg[cardcounterD]).place(anchor='n', x=XposD, y=150)
+    adjust_aces_in_hand(dealerCardValues)
+    Label(window, image=dealerImg[cardcounterD]).place(anchor="n", x=XposD, y=150)
     deck_label.config(text=countDeck())
     cardcounterD += 1
-    print("Dealer selected to add cards: ", dealerCardValues)
+
+    print("Dealer selected to add cards:", dealerCardValues)
     dealerTotal = hand_total(dealerCardValues)
-    print("Dealer total: " + str(dealerTotal))
+    print("Dealer total:", dealerTotal)
+
     if dealerTotal > 21:
-        messagebox.showwarning("BUSTED!!", "Dealer's total is " + str(dealerTotal), parent=window, detail="Extra text")
-        #messagebox.showinfo(title="Window Title", message="Your message here", **options)
+        messagebox.showwarning(
+            "BUSTED!!",
+            f"Dealer's total is {dealerTotal}",
+            parent=window
+        )
+
 
 def Stand():
+    global round_over
 
-    while hand_total(dealerCardValues) < 17:
+    if round_over:
+        messagebox.showinfo("Round Over", "This round has ended. Click RESET for a new hand.")
+        return
+
+    if hand_total(playerCardValues) > 21:
+        round_over = True
+        messagebox.showinfo("Already Busted", "You already busted—no need to stand. Click RESET.")
+        return
+
+    round_over = True
+    reveal_dealer_hole_card()
+
+    while hand_total(dealerCardValues) < 17 and deck:
         DealerDeal()
 
     playerTotal = hand_total(playerCardValues)
     dealerTotal = hand_total(dealerCardValues)
 
     if dealerTotal > 21:
-        messagebox.showinfo("Winner", "Player wins!")
-
+        messagebox.showinfo("Winner", "Dealer busted! Player wins!")
     elif playerTotal > dealerTotal:
-        messagebox.showinfo("Winner", "Player wins!")
-
+        messagebox.showinfo("Winner", f"Player wins! ({playerTotal} vs {dealerTotal})")
     elif dealerTotal > playerTotal:
-        messagebox.showinfo("Winner", "Dealer wins!")
-
+        messagebox.showinfo("Winner", f"Dealer wins! ({dealerTotal} vs {playerTotal})")
     else:
-        messagebox.showinfo("Winner", "Push (tie)")
-        
-def hand_total(values):
+        messagebox.showinfo("Winner", f"Push (tie) at {playerTotal}")
 
+
+def Hint():
+    print("hint")
+
+
+def hand_total(values):
     total = sum(values)
     aces = values.count(11)
 
@@ -159,143 +225,100 @@ def hand_total(values):
 
     return total
 
+
 def ResetGame():
     global deck
     global playerHand, dealerHand
     global playerImg, dealerImg
     global playerCardValues, dealerCardValues
     global cardcounter, cardcounterD
-    global Xpos, XposD
+    global Xpos, XposD, round_over, dealer_hole_label
 
-    deck.clear()
+    if len(deck) < 4:
+        createDeckofCards()
 
     playerHand.clear()
     dealerHand.clear()
-
     playerImg.clear()
     dealerImg.clear()
-
     playerCardValues.clear()
     dealerCardValues.clear()
 
-    createDeckofCards()
+    clear_card_labels()
 
     Xpos = 100
     XposD = 100
+    cardcounter = 2
+    cardcounterD = 2
+    round_over = False
+    dealer_hole_label = None
 
-#-------PROGRAM START-------------------
-window = Tk() #constructor
-#window.geometry("850x600")
-#window.eval('tk::PlaceWindow . center')
+    Deal(2, deck, dealerHand, dealerImg, dealerCardValues, cardValue)
+    Deal(2, deck, playerHand, playerImg, playerCardValues, cardValue)
+    deck_label.config(text=countDeck())
+    NewDeal()
 
-# Window size
+
+# -------PROGRAM START-------------------
+window = Tk()
+
 width = 850
 height = 600
 
-def Hint():
-    return print ("hit")
-
-
-# Screen size
 screen_width = window.winfo_screenwidth()
 screen_height = window.winfo_screenheight()
 
-# Center position
 x = (screen_width // 2) - (width // 2)
 y = (screen_height // 2) - (height // 2)
 
-# Set size and position
 window.geometry(f"{width}x{height}+{x}+{y}")
-window.configure(background = "green")
+window.configure(background="green")
 createDeckofCards()
 
-#frm = ttk.Frame(window, padding=50)
-#frm.grid(column=2, row=2)
 Label(window, text="BLACK JACK").place(relx=0.5, anchor=N)
 
 Label(window, text="Dealer:").place(relx=0.1, rely=0.2, anchor=NW)
 Deal(2, deck, dealerHand, dealerImg, dealerCardValues, cardValue)
-#print(dealerHand)
 
 Label(window, text="Player:").place(relx=0.1, rely=0.55, anchor=SW)
 Deal(2, deck, playerHand, playerImg, playerCardValues, cardValue)
-#print(playerHand)
-NewDeal()
 
-#Label(window, text=countDeck()).place(relx=0.7, rely=0.85, anchor=SW)
 deck_label = Label(window, text=countDeck())
 deck_label.place(relx=0.1, rely=0.1, anchor=SW)
+
+NewDeal()
 
 Button(
     window,
     text="RESET",
     background="orange",
-    command=ResetGame).place(relheight=0.1, relwidth=0.1, relx=0.7, rely=0.15, anchor=SW)
+    command=ResetGame
+).place(relheight=0.1, relwidth=0.1, relx=0.7, rely=0.15, anchor=SW)
 
 Button(
     window,
     text="Dealer DEAL",
-    command=DealerDeal).place(relheight=0.1, relwidth=0.3, relx=0.5, rely=0.55, anchor=S)
+    command=DealerDeal
+).place(relheight=0.1, relwidth=0.3, relx=0.5, rely=0.55, anchor=S)
 
 Button(
     window,
     text="Player DEAL",
-    command=PlayerDeal).place(relheight=0.1, relwidth=0.3, relx=0.5, rely=0.9, anchor=S)
+    command=PlayerDeal
+).place(relheight=0.1, relwidth=0.3, relx=0.5, rely=0.9, anchor=S)
 
 Button(
     window,
     text="STAND",
     background="lightblue",
-    command=Stand).place(relheight=0.1, relwidth=0.1, relx=0.75, rely=0.9, anchor=S)
+    command=Stand
+).place(relheight=0.1, relwidth=0.1, relx=0.75, rely=0.9, anchor=S)
 
 Button(
     window,
     text="HINT",
-    background="lightblue",
-    command=Hint).place(relheight=0.1, relwidth=0.1, relx=0.85, rely=0.9, anchor=S)
+    background="violet",
+    command=Hint
+).place(relheight=0.1, relwidth=0.1, relx=0.9, rely=0.9, anchor=S)
 
 window.mainloop()
-
-#________END OF PROGRAM_________
-
-"""
-# Example: deal 2 cards to player, then 2 cards to dealer
-deal(2, deck, player_hand, player_imgs, player_card_values, cardValue)
-deal(2, deck, dealer_hand, dealer_imgs, dealer_card_values, cardValue)
-
-# Later, when the player hits:
-deal(1, deck, player_hand, player_imgs, player_card_values, cardValue)
-"""
-
-"""
-def get_ai_suggestion(player_total: int, dealer_up: int, usable_ace: int) -> str:
-    prediction = clf.predict([[player_total, dealer_up, usable_ace]])[0]
-    probs = clf.predict_proba([[player_total, dealer_up, usable_ace]])[0]
-    confidence = max(probs) * 100
-    action = "HIT" if prediction == 1 else "STAND"
-    return f"AI suggests: {action} ({confidence:.1f}% confidence)"
-"""
-
-"""
-def dealer_bust_popup(total):
-
-    popup = Toplevel(window)
-    popup.title("BUSTED!")
-    popup.geometry("350x150")
-
-    Label(
-        popup,
-        text=f"Dealer busts with {total}",
-        font=("Arial", 18, "bold")
-    ).pack(pady=20)
-
-    Button(
-        popup,
-        text="OK",
-        command=popup.destroy
-    ).pack()
-"""
-""" Call `dealer_bust_popup` with
-if dealerTotal > 21:
-    dealer_bust_popup(dealerTotal)
-"""
