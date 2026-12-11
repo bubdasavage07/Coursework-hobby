@@ -5,6 +5,9 @@ from tkinter import *
 from tkinter import ttk
 from tkinter import messagebox
 from PIL import ImageTk, Image
+import BlackjackAdvisor as agent
+
+CARD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "CardDeckSmall")
 
 Xpos = 100
 XposD = 100
@@ -30,7 +33,6 @@ cardValue = [
     10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10
 ]
 
-
 def countDeck():
     return f"Number of cards left: {len(deck)}"
 
@@ -43,7 +45,7 @@ def createDeckofCards():
 
 def NewCard(card_id):
     """Load and return a Tkinter PhotoImage for the given card ID."""
-    return ImageTk.PhotoImage(Image.open(f"./CardDeckSmall/{card_id}.png"))
+    return ImageTk.PhotoImage(Image.open(os.path.join(CARD_DIR, f"{card_id}.png")))
 
 
 def get_card_back():
@@ -52,7 +54,7 @@ def get_card_back():
     if dealer_back_img is not None:
         return dealer_back_img
 
-    back_path = "./CardDeckSmall/back.png"
+    back_path = os.path.join(CARD_DIR, "back.png")
     if os.path.exists(back_path):
         dealer_back_img = ImageTk.PhotoImage(Image.open(back_path))
     else:
@@ -211,10 +213,6 @@ def Stand():
         messagebox.showinfo("Winner", f"Push (tie) at {playerTotal}")
 
 
-def Hint():
-    print("hint")
-
-
 def hand_total(values):
     total = sum(values)
     aces = values.count(11)
@@ -258,6 +256,9 @@ def ResetGame():
     deck_label.config(text=countDeck())
     NewDeal()
 
+advisor = agent.BlackjackAdvisor(total_fn=hand_total)
+def Hint():
+    advisor.show_hint(playerCardValues, dealerCardValues, round_over, parent=window)
 
 # -------PROGRAM START-------------------
 window = Tk()
